@@ -9,12 +9,12 @@ const translations = {
     welcome: "Welcome to your journey ♡",
     intro: "A quiet little space for your Bible reading and personal study.",
     progress: "YOUR BIBLE PROGRESS",
-    books: "Books completed", saved: "Saved scriptures",
+    books: "Books completed", chapters: "Chapters read", saved: "Saved scriptures",
     study: "Study notes", reminder: "A little reminder ♡",
     reminderText: "Take your time, enjoy your reading and reflect on what you learn.",
     openTracker: "Open my tracker →",
     trackerTitle: "My Bible tracker 📖",
-    trackerText: "Mark each book when you finish reading it.",
+    trackerText: "Open a book and mark each chapter as you read it.",
     hebrew: "Hebrew-Aramaic Scriptures",
     greek: "Christian Greek Scriptures",
     completed: "completed", reset: "Reset progress",
@@ -60,7 +60,7 @@ const translations = {
     required: "Please fill in the required fields.",
     enterReference: "Please enter a Bible reference.",
     savedSettings: "Your preferences have been saved ♡",
-    booksHint: "This tracker currently records completed books, not individual chapters.",
+    booksHint: "Your chapter progress is saved automatically on this device.",
     personalProgress: "Your progress is a personal record, not a measure of spirituality."
   },
 
@@ -73,12 +73,12 @@ const translations = {
     welcome: "Bem-vinda à tua jornada ♡",
     intro: "Um pequeno espaço tranquilo para a tua leitura e estudo pessoal.",
     progress: "O TEU PROGRESSO BÍBLICO",
-    books: "Livros concluídos", saved: "Textos favoritos",
+    books: "Livros concluídos", chapters: "Capítulos lidos", saved: "Textos favoritos",
     study: "Notas de estudo", reminder: "Um pequeno lembrete ♡",
     reminderText: "Lê com calma, desfruta da leitura e reflete no que aprendes.",
     openTracker: "Abrir o meu tracker →",
     trackerTitle: "O meu tracker bíblico 📖",
-    trackerText: "Marca cada livro quando terminares a sua leitura.",
+    trackerText: "Abre um livro e marca cada capítulo à medida que lês.",
     hebrew: "Escrituras Hebraico-Aramaicas",
     greek: "Escrituras Gregas Cristãs",
     completed: "concluídos", reset: "Reiniciar progresso",
@@ -124,7 +124,7 @@ const translations = {
     required: "Preenche os campos obrigatórios.",
     enterReference: "Introduz uma referência bíblica.",
     savedSettings: "As tuas preferências foram guardadas ♡",
-    booksHint: "Este tracker regista atualmente livros concluídos, não capítulos individuais.",
+    booksHint: "O teu progresso por capítulos é guardado automaticamente neste dispositivo.",
     personalProgress: "O teu progresso é um registo pessoal, não uma medida da tua espiritualidade."
   }
 };
@@ -167,6 +167,11 @@ const bibleBooks = [
 
 const books = bibleBooks.map(book => book[0]);
 
+const chapterCounts = [
+  50,40,27,36,34,24,21,4,31,24,22,25,29,36,10,13,10,42,150,31,12,8,66,52,5,48,12,14,3,9,1,4,7,3,3,3,2,14,4,
+  28,16,24,21,28,16,16,13,6,6,4,4,5,3,6,4,3,1,13,5,5,3,5,1,1,1,22
+];
+
 function read(key, fallback) {
   try {
     const value = localStorage.getItem(key);
@@ -177,7 +182,33 @@ function read(key, fallback) {
 }
 
 let language = localStorage.getItem("bj-language") || "en";
-let completed = new Set(read("bj-books", []));
+const legacyCompletedBooks = new Set(read("bj-books", []));
+let chapterProgress = read("bj-chapters", null);
+
+if (!chapterProgress || typeof chapterProgress !== "object" || Array.isArray(chapterProgress)) {
+  chapterProgress = {};
+
+  books.forEach((book, index) => {
+    chapterProgress[book] = legacyCompletedBooks.has(book)
+      ? Array.from({ length: chapterCounts[index] }, (_, i) => i + 1)
+      : [];
+  });
+} else {
+  books.forEach((book, index) => {
+    const validChapters = Array.isArray(chapterProgress[book])
+      ? chapterProgress[book]
+          .map(Number)
+          .filter(chapter => Number.isInteger(chapter) && chapter >= 1 && chapter <= chapterCounts[index])
+      : [];
+
+    chapterProgress[book] = [...new Set(validChapters)].sort((a, b) => a - b);
+  });
+}
+
+let completed = new Set(books.filter((book, index) =>
+  chapterProgress[book].length >= chapterCounts[index]
+));
+
 let favourites = read("bj-favourites", []);
 let notes = read("bj-notes", []);
 let meeting = read("bj-meeting", {});
@@ -186,8 +217,23 @@ let currentPage = "home";
 
 const t = key => translations[language][key] || key;
 
+function chaptersRead() {
+  return books.reduce((total, book) =>
+    total + (chapterProgress[book] || []).length, 0);
+}
+
+const totalChapters = chapterCounts.reduce((total, count) => total + count, 0);
+
+function updateCompletedBooks() {
+  completed = new Set(books.filter((book, index) =>
+    chapterProgress[book].length >= chapterCounts[index]
+  ));
+}
+
 function saveData() {
+  updateCompletedBooks();
   localStorage.setItem("bj-books", JSON.stringify([...completed]));
+  localStorage.setItem("bj-chapters", JSON.stringify(chapterProgress));
   localStorage.setItem("bj-favourites", JSON.stringify(favourites));
   localStorage.setItem("bj-notes", JSON.stringify(notes));
   localStorage.setItem("bj-meeting", JSON.stringify(meeting));
@@ -195,7 +241,7 @@ function saveData() {
 }
 
 function progress() {
-  return Math.round(completed.size / 66 * 100);
+  return Math.round(chaptersRead() / totalChapters * 100);
 }
 
 function safe(value) {
@@ -213,10 +259,12 @@ function switchLanguage(value) {
   language = value;
   localStorage.setItem("bj-language", language);
   document.documentElement.lang = language;
+
   document.querySelectorAll("[data-i18n]").forEach(element => {
     const key = element.dataset.i18n;
     if (t(key)) element.textContent = t(key);
   });
+
   render();
 }
 
@@ -237,7 +285,7 @@ function homePage() {
       <div class="progress">
         <div class="progress-bar" style="width:${progress()}%"></div>
       </div>
-      <p class="muted">${completed.size} / 66 ${t("completed")}</p>
+      <p class="muted">${chaptersRead()} / ${totalChapters} ${t("chapters")}</p>
       <button class="btn" data-action="navigate" data-page="tracker">
         ${t("openTracker")}
       </button>
@@ -258,13 +306,49 @@ function homePage() {
 
 // TRACKER
 function trackerPage() {
-  const makeBooks = list => list.map(book => `
-    <label class="book ${completed.has(book) ? "done" : ""}">
-      <input type="checkbox" data-book="${safe(book)}"
-        ${completed.has(book) ? "checked" : ""}>
-      ${safe(bookName(book))}
-    </label>
-  `).join("");
+  const makeBooks = list => list.map(book => {
+    const index = books.indexOf(book);
+    const total = chapterCounts[index];
+    const readCount = chapterProgress[book].length;
+    const percent = Math.round(readCount / total * 100);
+
+    const chapterChecks = Array.from({ length: total }, (_, i) => {
+      const chapter = i + 1;
+      const isRead = chapterProgress[book].includes(chapter);
+
+      return `
+        <label class="chapter" style="display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:7px 5px;border-radius:10px;background:${isRead ? '#87977D' : '#F0EFE8'};color:${isRead ? '#FFFFFF' : '#62665C'};cursor:pointer;min-height:38px;box-sizing:border-box;">
+          <input type="checkbox"
+            data-chapter-book="${safe(book)}"
+            data-chapter="${chapter}"
+            ${isRead ? "checked" : ""}
+            style="accent-color:#65785E;margin:0;width:13px;height:13px;">
+          <span>${chapter}</span>
+        </label>
+      `;
+    }).join("");
+
+    return `
+      <details class="card" data-book-details="${safe(book)}" style="margin-bottom:12px;">
+        <summary style="cursor:pointer;font-weight:600;list-style-position:inside;">
+          ${safe(bookName(book))}
+          <span class="muted" style="font-weight:400;">· ${readCount}/${total}</span>
+        </summary>
+
+        <div class="progress" style="margin:12px 0 6px;">
+          <div class="progress-bar" style="width:${percent}%"></div>
+        </div>
+
+        <p class="muted" style="font-size:0.85rem;margin:4px 0 12px;">
+          ${percent}% ${t("completed")}
+        </p>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:7px;">
+          ${chapterChecks}
+        </div>
+      </details>
+    `;
+  }).join("");
 
   return `
     <h2>${t("trackerTitle")}</h2>
@@ -272,21 +356,26 @@ function trackerPage() {
 
     <section class="card">
       <h3>${t("progressLabel")}</h3>
-      <h2>${completed.size}/66</h2>
+      <h2>${chaptersRead()} / ${totalChapters}</h2>
+
       <div class="progress">
         <div class="progress-bar" style="width:${progress()}%"></div>
       </div>
-      <p class="muted">${progress()}% ${t("completed")}</p>
+
+      <p class="muted">
+        ${progress()}% ${t("completed")} · ${completed.size}/66 ${t("books")}
+      </p>
+
       <button class="btn btn-light" data-action="reset">
         ${t("reset")}
       </button>
     </section>
 
     <h3>${t("hebrew")}</h3>
-    <div class="book-grid">${makeBooks(books.slice(0,39))}</div>
+    ${makeBooks(books.slice(0,39))}
 
     <h3>${t("greek")}</h3>
-    <div class="book-grid">${makeBooks(books.slice(39))}</div>
+    ${makeBooks(books.slice(39))}
 
     <p class="muted">${t("booksHint")}</p>
   `;
@@ -300,6 +389,7 @@ function favouritesPage() {
 
     <section class="card">
       <h3>${t("addScripture")}</h3>
+
       <label>${t("reference")}</label>
       <input id="fav-reference" placeholder="Example: Psalm 23:1">
 
@@ -394,7 +484,7 @@ function statsPage() {
       <div class="progress">
         <div class="progress-bar" style="width:${progress()}%"></div>
       </div>
-      <p class="muted">${completed.size}/66 ${t("completed")}</p>
+      <p class="muted">${chaptersRead()}/${totalChapters} ${t("chapters")}</p>
     </section>
 
     <section class="card">
@@ -485,7 +575,10 @@ document.addEventListener("click", event => {
 
   if (action === "reset") {
     if (confirm(t("resetConfirm"))) {
-      completed.clear();
+      books.forEach(book => {
+        chapterProgress[book] = [];
+      });
+
       saveData();
       render();
     }
@@ -548,20 +641,30 @@ document.addEventListener("click", event => {
   }
 });
 
-// BOOK CHECKBOXES
+// CHAPTER CHECKBOXES
 document.addEventListener("change", event => {
-  if (!event.target.matches("[data-book]")) return;
+  if (!event.target.matches("[data-chapter-book][data-chapter]")) return;
 
-  const book = event.target.dataset.book;
+  const book = event.target.dataset.chapterBook;
+  const chapter = Number(event.target.dataset.chapter);
+  const current = new Set(chapterProgress[book] || []);
 
   if (event.target.checked) {
-    completed.add(book);
+    current.add(chapter);
   } else {
-    completed.delete(book);
+    current.delete(chapter);
   }
+
+  chapterProgress[book] = [...current].sort((a, b) => a - b);
 
   saveData();
   render();
+
+  const updatedBook = document.querySelector(
+    `[data-book-details="${CSS.escape(book)}"]`
+  );
+
+  if (updatedBook) updatedBook.open = true;
 });
 
 // NAV BUTTONS
@@ -571,4 +674,5 @@ document.querySelectorAll(".nav-btn").forEach(button => {
 
 // INITIALISE
 document.documentElement.lang = language;
+saveData();
 render();
