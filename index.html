@@ -10,6 +10,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#87977D">
+  <link rel="apple-touch-icon" href="./icon-192.png">
 </head>
 <body>
   <div class="app">
@@ -42,5 +45,15 @@
     </footer>
   </div>
   <script src="script.js"></script>
+
+  <script>
+     if ("serviceWorker" in navigator) {
+     window.addEventListener("load", () => {
+     navigator.serviceWorker.register("./sw.js")
+      .catch(error => console.error("Service Worker:", error));
+  });
+ }
+ </script>
+
 </body>
 </html>
