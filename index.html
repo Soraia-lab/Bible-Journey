@@ -1,0 +1,46 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f7f5ef">
+  <title>Bible Journey ♡</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div>
+        <div class="eyebrow">YOUR PERSONAL BIBLE SPACE</div>
+        <h1>Bible Journey <span>♡</span></h1>
+        <p data-i18n="tagline">A little closer to Jehovah, every day.</p>
+      </div>
+      <select id="language" aria-label="Choose language">
+        <option value="en">EN</option>
+        <option value="pt">PT</option>
+      </select>
+    </header>
+
+    <nav class="navigation" aria-label="Main navigation">
+      <button class="nav-btn active" data-page="home" data-i18n="home">Home</button>
+      <button class="nav-btn" data-page="tracker" data-i18n="tracker">Bible tracker</button>
+      <button class="nav-btn" data-page="favourites" data-i18n="favourites">Favourites</button>
+      <button class="nav-btn" data-page="notes" data-i18n="notes">Study notes</button>
+      <button class="nav-btn" data-page="meeting" data-i18n="meeting">Meetings</button>
+      <button class="nav-btn" data-page="stats" data-i18n="stats">Statistics</button>
+      <button class="nav-btn" data-page="settings" data-i18n="settings">Settings</button>
+    </nav>
+
+    <main id="content"></main>
+
+    <footer data-i18n="footer">
+      MADE WITH CARE · YOUR PERSONAL BIBLE JOURNEY ♡
+    </footer>
+  </div>
+  <script src="script.js"></script>
+</body>
+</html>
